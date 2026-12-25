@@ -1,0 +1,515 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum SheetVisibility {
+  PUBLIC
+  UNLISTED
+  PRIVATE
+}
+
+enum QuestionStatus {
+  NOT_STARTED
+  ATTEMPTED
+  SOLVED
+  NEEDS_REVISION
+  MASTERED
+}
+
+enum ProgrammingLanguage {
+  JAVASCRIPT
+  TYPESCRIPT
+  PYTHON
+  JAVA
+  CPP
+  C
+  GO
+  RUST
+}
+
+enum ImportJobStatus {
+  PENDING
+  PROCESSING
+  PREVIEW_READY
+  COMPLETED
+  PARTIAL
+  FAILED
+}
+
+enum ImportSourceType {
+  EXCEL
+  MANUAL_JSON
+}
+
+enum ImportBatchStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum ActivityType {
+  STATUS_CHANGED
+  SOLUTION_SAVED
+  NOTE_UPDATED
+  BOOKMARK_TOGGLED
+  REVISION_COMPLETED
+  SHEET_STARTED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  role          UserRole  @default(USER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts   Account[]
+  sessions   Session[]
+  userSheets UserSheet[]
+  progress   UserProgress[]
+  solutions  Solution[]
+  notes      QuestionNote[]
+  bookmarks  Bookmark[]
+  activities UserActivity[]
+  importJobs ImportJob[]
+  auditLogs  AuditLog[]
+
+  @@index([role])
+}
+
+model Account {
+  id                       String  @id @default(cuid())
+  userId                   String
+  type                     String
+  provider                 String
+  providerAccountId        String
+  refresh_token            String? @db.Text
+  access_token             String? @db.Text
+  expires_at               Int?
+  token_type               String?
+  scope                    String?
+  id_token                 String? @db.Text
+  session_state            String?
+  refresh_token_expires_in Int?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Sheet {
+  id           String          @id @default(cuid())
+  name         String
+  slug         String          @unique
+  description  String?         @db.Text
+  thumbnailUrl String?
+  isPublished  Boolean         @default(false)
+  isArchived   Boolean         @default(false)
+  visibility   SheetVisibility @default(PUBLIC)
+  sortOrder    Int             @default(0)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  questions  QuestionSheet[]
+  userSheets UserSheet[]
+  importJobs ImportJob[]
+
+  @@index([slug])
+  @@index([isPublished, isArchived, visibility])
+}
+
+model Question {
+  id               String     @id @default(cuid())
+  title            String
+  slug             String     @unique
+  description      String?    @db.Text
+  difficulty       Difficulty @default(MEDIUM)
+  problemUrl       String?
+  canonicalUrl     String?    @unique
+  externalId       String?    @unique
+  externalPlatform String?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  sheets     QuestionSheet[]
+  topics     QuestionTopic[]
+  patterns   QuestionPattern[]
+  companies  QuestionCompany[]
+  progress   UserProgress[]
+  solutions  Solution[]
+  notes      QuestionNote[]
+  bookmarks  Bookmark[]
+  activities UserActivity[]
+
+  @@index([difficulty])
+  @@index([title])
+  @@index([slug])
+}
+
+model QuestionSheet {
+  id           String   @id @default(cuid())
+  questionId   String
+  sheetId      String
+  position     Int      @default(0)
+  sectionTitle String?
+  createdAt    DateTime @default(now())
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  sheet    Sheet    @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, sheetId])
+  @@index([sheetId, position])
+  @@index([questionId])
+}
+
+model Topic {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  questions QuestionTopic[]
+
+  @@index([slug])
+}
+
+model QuestionTopic {
+  questionId String
+  topicId    String
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  topic    Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, topicId])
+  @@index([topicId])
+}
+
+model Pattern {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  questions QuestionPattern[]
+
+  @@index([slug])
+}
+
+model QuestionPattern {
+  questionId String
+  patternId  String
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  pattern  Pattern  @relation(fields: [patternId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, patternId])
+  @@index([patternId])
+}
+
+model Company {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  logoUrl   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  questions QuestionCompany[]
+
+  @@index([slug])
+}
+
+model QuestionCompany {
+  questionId       String
+  companyId        String
+  isVerifiedSource Boolean @default(false)
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, companyId])
+  @@index([companyId])
+}
+
+model UserSheet {
+  id             String   @id @default(cuid())
+  userId         String
+  sheetId        String
+  startedAt      DateTime @default(now())
+  lastAccessedAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sheet Sheet @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sheetId])
+  @@index([userId])
+  @@index([sheetId])
+}
+
+model UserProgress {
+  id               String         @id @default(cuid())
+  userId           String
+  questionId       String
+  status           QuestionStatus @default(NOT_STARTED)
+  confidenceLevel  Int?
+  firstAttemptedAt DateTime?
+  solvedAt         DateTime?
+  revisionCount    Int            @default(0)
+  lastRevisedAt    DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionId])
+  @@index([userId, status])
+  @@index([questionId])
+}
+
+model Solution {
+  id              String              @id @default(cuid())
+  userId          String
+  questionId      String
+  title           String              @default("Optimal Approach")
+  language        ProgrammingLanguage @default(PYTHON)
+  code            String              @db.Text
+  timeComplexity  String?
+  spaceComplexity String?
+  explanation     String?             @db.Text
+  isPrimary       Boolean             @default(false)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question  Question           @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  revisions SolutionRevision[]
+
+  @@index([userId, questionId])
+  @@index([questionId])
+}
+
+model SolutionRevision {
+  id              String              @id @default(cuid())
+  solutionId      String
+  title           String
+  language        ProgrammingLanguage
+  code            String              @db.Text
+  timeComplexity  String?
+  spaceComplexity String?
+  explanation     String?             @db.Text
+  createdAt       DateTime            @default(now())
+
+  solution Solution @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+
+  @@index([solutionId, createdAt])
+}
+
+model QuestionNote {
+  id         String   @id @default(cuid())
+  userId     String
+  questionId String
+  content    Json
+  plainText  String?  @db.Text
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionId])
+  @@index([userId])
+}
+
+model Bookmark {
+  id         String   @id @default(cuid())
+  userId     String
+  questionId String
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionId])
+  @@index([userId, createdAt])
+}
+
+model ImportJob {
+  id            String           @id @default(cuid())
+  createdById   String
+  targetSheetId String?
+  sourceType    ImportSourceType @default(EXCEL)
+  status        ImportJobStatus  @default(PENDING)
+  totalFiles    Int              @default(0)
+  totalRows     Int              @default(0)
+  importedRows  Int              @default(0)
+  failedRows    Int              @default(0)
+  skippedRows   Int              @default(0)
+  summary       Json?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  completedAt   DateTime?
+
+  createdBy   User            @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  targetSheet Sheet?          @relation(fields: [targetSheetId], references: [id], onDelete: SetNull)
+  files       ImportFile[]
+  batches     ImportBatch[]
+  mappings    ImportMapping[]
+  errors      ImportError[]
+
+  @@index([createdById, createdAt])
+  @@index([status])
+}
+
+model ImportFile {
+  id            String   @id @default(cuid())
+  jobId         String
+  fileName      String
+  mimeType      String
+  fileSizeBytes Int
+  rowCount      Int      @default(0)
+  sheetNames    String[]
+  createdAt     DateTime @default(now())
+
+  job     ImportJob     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  batches ImportBatch[]
+
+  @@index([jobId])
+}
+
+model ImportBatch {
+  id             String            @id @default(cuid())
+  jobId          String
+  fileId         String?
+  batchIndex     Int
+  startRow       Int
+  endRow         Int
+  status         ImportBatchStatus @default(PENDING)
+  retryCount     Int               @default(0)
+  errorMessage   String?           @db.Text
+  rawRows        Json
+  normalizedData Json?
+  processedAt    DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  job    ImportJob     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  file   ImportFile?   @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  errors ImportError[]
+
+  @@unique([jobId, batchIndex])
+  @@index([jobId, status])
+}
+
+model ImportMapping {
+  id           String   @id @default(cuid())
+  jobId        String
+  sourceColumn String
+  targetField  String
+  confidence   Float?
+  createdAt    DateTime @default(now())
+
+  job ImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+}
+
+model ImportError {
+  id        String   @id @default(cuid())
+  jobId     String
+  batchId   String?
+  rowNumber Int
+  field     String
+  message   String
+  rawValue  String?  @db.Text
+  createdAt DateTime @default(now())
+
+  job   ImportJob    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  batch ImportBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  @@index([jobId])
+  @@index([batchId])
+}
+
+model UserActivity {
+  id           String       @id @default(cuid())
+  userId       String
+  questionId   String?
+  activityType ActivityType
+  metadata     Json?
+  createdAt    DateTime     @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String
+  targetType String
+  targetId   String?
+  details    Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  actor User @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([actorId, createdAt])
+  @@index([action])
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
