@@ -72,6 +72,54 @@ enum ActivityType {
   BOOKMARK_TOGGLED
   REVISION_COMPLETED
   SHEET_STARTED
+  ATTEMPT_RECORDED
+}
+
+enum RevisionFeedback {
+  FORGOT_COMPLETELY
+  REMEMBERED_PARTIALLY
+  SOLVED_WITH_HINTS
+  SOLVED_INDEPENDENTLY
+  MASTERED
+}
+
+enum RevisionScheduleStatus {
+  SCHEDULED
+  POSTPONED
+  SKIPPED
+  COMPLETED
+  REMOVED
+}
+
+enum MistakeCategory {
+  LOGIC_ERROR
+  EDGE_CASE
+  TIME_LIMIT_EXCEEDED
+  SPACE_COMPLEXITY
+  INTEGER_OVERFLOW
+  INCORRECT_PATTERN
+  INCORRECT_DATA_STRUCTURE
+  OFF_BY_ONE
+  INCORRECT_RECURSION
+  INCORRECT_BASE_CASE
+  IMPLEMENTATION_ERROR
+  MISUNDERSTOOD_PROBLEM
+  OTHER
+}
+
+enum MistakeSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AttemptOutcome {
+  UNABLE_TO_SOLVE
+  PARTIALLY_SOLVED
+  SOLVED_WITH_HINTS
+  SOLVED_AFTER_SOLUTION
+  SOLVED_INDEPENDENTLY
 }
 
 model User {
@@ -86,14 +134,19 @@ model User {
 
   accounts   Account[]
   sessions   Session[]
-  userSheets UserSheet[]
-  progress   UserProgress[]
-  solutions  Solution[]
-  notes      QuestionNote[]
-  bookmarks  Bookmark[]
-  activities UserActivity[]
-  importJobs ImportJob[]
-  auditLogs  AuditLog[]
+  userSheets        UserSheet[]
+  progress          UserProgress[]
+  solutions         Solution[]
+  notes             QuestionNote[]
+  bookmarks         Bookmark[]
+  activities        UserActivity[]
+  importJobs        ImportJob[]
+  auditLogs         AuditLog[]
+  revisionSchedules RevisionSchedule[]
+  revisionEvents    RevisionEvent[]
+  mistakes          Mistake[]
+  confidenceHistory ConfidenceHistory[]
+  attempts          QuestionAttempt[]
 
   @@index([role])
 }
@@ -174,15 +227,20 @@ model Question {
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
-  sheets     QuestionSheet[]
-  topics     QuestionTopic[]
-  patterns   QuestionPattern[]
-  companies  QuestionCompany[]
-  progress   UserProgress[]
-  solutions  Solution[]
-  notes      QuestionNote[]
-  bookmarks  Bookmark[]
-  activities UserActivity[]
+  sheets            QuestionSheet[]
+  topics            QuestionTopic[]
+  patterns          QuestionPattern[]
+  companies         QuestionCompany[]
+  progress          UserProgress[]
+  solutions         Solution[]
+  notes             QuestionNote[]
+  bookmarks         Bookmark[]
+  activities        UserActivity[]
+  revisionSchedules RevisionSchedule[]
+  revisionEvents    RevisionEvent[]
+  mistakes          Mistake[]
+  confidenceHistory ConfidenceHistory[]
+  attempts          QuestionAttempt[]
 
   @@index([difficulty])
   @@index([title])
@@ -512,4 +570,129 @@ model PlatformSetting {
   key       String   @id
   value     Json
   updatedAt DateTime @updatedAt
+}
+
+model RevisionSchedule {
+  id              String                 @id @default(cuid())
+  userId          String
+  questionId      String
+  nextReviewAt    DateTime
+  intervalDays    Int                    @default(1)
+  repetitionCount Int                    @default(0)
+  status          RevisionScheduleStatus @default(SCHEDULED)
+  lastReviewedAt  DateTime?
+  timezone        String                 @default("UTC")
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  events   RevisionEvent[]
+
+  @@unique([userId, questionId])
+  @@index([userId, status, nextReviewAt])
+  @@index([questionId])
+}
+
+model RevisionEvent {
+  id               String           @id @default(cuid())
+  userId           String
+  questionId       String
+  scheduleId       String?
+  feedback         RevisionFeedback
+  durationSeconds  Int              @default(0)
+  confidenceLevel  Int?
+  previousInterval Int              @default(1)
+  nextInterval     Int
+  nextReviewAt     DateTime
+  idempotencyKey   String?          @unique
+  notes            String?          @db.Text
+  createdAt        DateTime         @default(now())
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question           Question            @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  schedule           RevisionSchedule?   @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  mistakeOccurrences MistakeOccurrence[]
+
+  @@index([userId, createdAt])
+  @@index([questionId])
+}
+
+model Mistake {
+  id                String          @id @default(cuid())
+  userId            String
+  questionId        String
+  title             String
+  category          MistakeCategory @default(LOGIC_ERROR)
+  customCategory    String?
+  incorrectApproach String          @db.Text
+  whatWentWrong     String          @db.Text
+  correctApproach   String          @db.Text
+  learning          String          @db.Text
+  codeSnippet       String?         @db.Text
+  failingTestCase   String?         @db.Text
+  severity          MistakeSeverity @default(MEDIUM)
+  isResolved        Boolean         @default(false)
+  resolvedAt        DateTime?
+  isBookmarked      Boolean         @default(false)
+  occurrenceCount   Int             @default(1)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question    Question            @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  occurrences MistakeOccurrence[]
+
+  @@index([userId, isResolved, category])
+  @@index([userId, questionId])
+}
+
+model MistakeOccurrence {
+  id              String   @id @default(cuid())
+  mistakeId       String
+  revisionEventId String?
+  notes           String?  @db.Text
+  occurredAt      DateTime @default(now())
+
+  mistake       Mistake        @relation(fields: [mistakeId], references: [id], onDelete: Cascade)
+  revisionEvent RevisionEvent? @relation(fields: [revisionEventId], references: [id], onDelete: SetNull)
+
+  @@index([mistakeId, occurredAt])
+}
+
+model ConfidenceHistory {
+  id              String   @id @default(cuid())
+  userId          String
+  questionId      String
+  confidenceLevel Int
+  source          String   @default("MANUAL")
+  createdAt       DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, questionId, createdAt])
+}
+
+model QuestionAttempt {
+  id              String         @id @default(cuid())
+  userId          String
+  questionId      String
+  startedAt       DateTime
+  endedAt         DateTime?
+  durationSeconds Int            @default(0)
+  outcome         AttemptOutcome
+  confidenceLevel Int?
+  approachUsed    String?
+  hintsUsed       Boolean        @default(false)
+  viewedSolution  Boolean        @default(false)
+  solutionId      String?
+  notes           String?        @db.Text
+  createdAt       DateTime       @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, questionId, createdAt])
+  @@index([userId, createdAt])
 }

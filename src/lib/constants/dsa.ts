@@ -106,3 +106,58 @@ export const PROGRAMMING_LANGUAGES: Record<
 export const APP_LIMITS = {
   MAX_SOLUTION_CODE_BYTES: Number(process.env.MAX_SOLUTION_CODE_BYTES ?? 65536),
 };
+
+export const CONFIDENCE_LEVELS: Array<{
+  level: number;
+  label: string;
+  shortLabel: string;
+}> = [
+  { level: 1, label: "1 — Not understood", shortLabel: "Not understood" },
+  { level: 2, label: "2 — Need complete solution", shortLabel: "Need solution" },
+  { level: 3, label: "3 — Can solve with hints", shortLabel: "With hints" },
+  { level: 4, label: "4 — Can solve independently", shortLabel: "Independent" },
+  {
+    level: 5,
+    label: "5 — Can explain and optimize independently",
+    shortLabel: "Explain & optimize",
+  },
+];
+
+export const REVISION_FEEDBACK_META = {
+  FORGOT_COMPLETELY: { label: "Forgot completely", defaultDays: 1 },
+  REMEMBERED_PARTIALLY: { label: "Remembered partially", defaultDays: 3 },
+  SOLVED_WITH_HINTS: { label: "Solved with hints", defaultDays: 3 },
+  SOLVED_INDEPENDENTLY: { label: "Solved independently", defaultDays: 7 },
+  MASTERED: { label: "Mastered", defaultDays: 30 },
+} as const;
+
+export const MISTAKE_CATEGORY_META = {
+  LOGIC_ERROR: "Logic error",
+  EDGE_CASE: "Edge case",
+  TIME_LIMIT_EXCEEDED: "Time Limit Exceeded",
+  SPACE_COMPLEXITY: "Space complexity issue",
+  INTEGER_OVERFLOW: "Integer overflow",
+  INCORRECT_PATTERN: "Incorrect pattern selection",
+  INCORRECT_DATA_STRUCTURE: "Incorrect data structure",
+  OFF_BY_ONE: "Off-by-one error",
+  INCORRECT_RECURSION: "Incorrect recursion",
+  INCORRECT_BASE_CASE: "Incorrect base case",
+  IMPLEMENTATION_ERROR: "Implementation error",
+  MISUNDERSTOOD_PROBLEM: "Misunderstood problem",
+  OTHER: "Other",
+} as const;
+
+export const MISTAKE_SEVERITY_META = {
+  LOW: { label: "Low", badgeClass: "bg-zinc-500/15 text-zinc-600 dark:text-zinc-300" },
+  MEDIUM: { label: "Medium", badgeClass: "bg-amber-500/15 text-amber-600 dark:text-amber-300" },
+  HIGH: { label: "High", badgeClass: "bg-orange-500/15 text-orange-600 dark:text-orange-300" },
+  CRITICAL: { label: "Critical", badgeClass: "bg-red-500/15 text-red-600 dark:text-red-300" },
+} as const;
+
+export const ATTEMPT_OUTCOME_META = {
+  UNABLE_TO_SOLVE: { label: "Unable to solve", colorClass: "bg-red-500/15 text-red-600 dark:text-red-300" },
+  PARTIALLY_SOLVED: { label: "Partially solved", colorClass: "bg-amber-500/15 text-amber-600 dark:text-amber-300" },
+  SOLVED_WITH_HINTS: { label: "Solved with hints", colorClass: "bg-orange-500/15 text-orange-600 dark:text-orange-300" },
+  SOLVED_AFTER_SOLUTION: { label: "Solved after viewing solution", colorClass: "bg-zinc-500/15 text-zinc-600 dark:text-zinc-300" },
+  SOLVED_INDEPENDENTLY: { label: "Solved independently", colorClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300" },
+} as const;

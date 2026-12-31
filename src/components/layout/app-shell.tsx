@@ -4,12 +4,14 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  AlertTriangle,
   BarChart3,
   BookOpen,
   Building2,
   Code2,
   FileCode2,
   FolderPlus,
+  History,
   Layers,
   LayoutDashboard,
   ListChecks,
@@ -41,6 +43,8 @@ const USER_NAV: NavItem[] = [
   { href: "/patterns", label: "Patterns", icon: <Network className="h-4 w-4" /> },
   { href: "/companies", label: "Companies", icon: <Building2 className="h-4 w-4" /> },
   { href: "/solutions", label: "My Solutions", icon: <FileCode2 className="h-4 w-4" /> },
+  { href: "/error-book", label: "Error Book", icon: <AlertTriangle className="h-4 w-4" /> },
+  { href: "/attempts", label: "Attempt History", icon: <History className="h-4 w-4" /> },
   { href: "/revision", label: "Revision", icon: <RotateCcw className="h-4 w-4" /> },
   { href: "/analytics", label: "Analytics", icon: <BarChart3 className="h-4 w-4" /> },
   { href: "/settings", label: "Settings", icon: <Settings className="h-4 w-4" /> },

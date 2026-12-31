@@ -72,6 +72,21 @@ export async function PATCH(req: NextRequest) {
       },
     });
 
+    if (
+      parsed.confidenceLevel !== undefined &&
+      parsed.confidenceLevel !== null &&
+      parsed.confidenceLevel !== existing?.confidenceLevel
+    ) {
+      await prisma.confidenceHistory.create({
+        data: {
+          userId: user.id,
+          questionId: parsed.questionId,
+          confidenceLevel: parsed.confidenceLevel,
+          source: "MANUAL",
+        },
+      });
+    }
+
     return ok({ progress: updated });
   } catch (error) {
     return handleApiError(error);

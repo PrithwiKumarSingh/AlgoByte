@@ -2,14 +2,26 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Bookmark, ExternalLink, RotateCcw } from "lucide-react";
+import {
+  ArrowLeft,
+  Bookmark,
+  CalendarPlus,
+  ExternalLink,
+  RotateCcw,
+} from "lucide-react";
 import { Badge, Button, Card } from "@/components/ui/primitives";
-import { DIFFICULTY_META, QUESTION_STATUS_META } from "@/lib/constants/dsa";
+import {
+  CONFIDENCE_LEVELS,
+  DIFFICULTY_META,
+  QUESTION_STATUS_META,
+} from "@/lib/constants/dsa";
 import {
   MonacoSolutionEditor,
   type SavedSolutionItem,
 } from "@/components/editors/monaco-solution-editor";
 import { TiptapNotesEditor } from "@/components/editors/tiptap-notes-editor";
+import { ErrorBookPanel } from "@/components/questions/error-book-panel";
+import { AttemptHistoryPanel } from "@/components/questions/attempt-history-panel";
 import type { Difficulty, QuestionStatus } from "@prisma/client";
 
 export interface WorkspaceQuestionData {
@@ -43,7 +55,11 @@ export function QuestionWorkspace({
   );
   const [revisionCount, setRevisionCount] = useState(question.progress.revisionCount);
   const [bookmarked, setBookmarked] = useState(question.isBookmarked);
+  const [scheduledToast, setScheduledToast] = useState(false);
   const [activeTab, setActiveTab] = useState<"code" | "notes">("code");
+  const [workspaceSection, setWorkspaceSection] = useState<
+    "editors" | "mistakes" | "attempts"
+  >("editors");
 
   async function updateProgress(
     nextStatus: QuestionStatus,
@@ -73,6 +89,22 @@ export function QuestionWorkspace({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ questionId: question.id }),
     });
+  }
+
+  async function scheduleRevision() {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    await fetch("/api/v1/revision", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        questionId: question.id,
+        action: "SCHEDULE",
+        intervalDays: 1,
+        timezone: tz,
+      }),
+    });
+    setScheduledToast(true);
+    setTimeout(() => setScheduledToast(false), 2500);
   }
 
   return (
@@ -165,9 +197,9 @@ export function QuestionWorkspace({
               aria-label="Confidence level"
               className="h-9 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 text-xs"
             >
-              {[1, 2, 3, 4, 5].map((lvl) => (
-                <option key={lvl} value={lvl}>
-                  Confidence: {lvl}/5
+              {CONFIDENCE_LEVELS.map((lvl) => (
+                <option key={lvl.level} value={lvl.level}>
+                  {lvl.label}
                 </option>
               ))}
             </select>
@@ -182,50 +214,97 @@ export function QuestionWorkspace({
               <RotateCcw className="h-3.5 w-3.5" />
               Revised ({revisionCount})
             </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9"
+              onClick={scheduleRevision}
+            >
+              <CalendarPlus className="h-3.5 w-3.5" />
+              {scheduledToast ? "Scheduled (1d)" : "Add to Revision"}
+            </Button>
           </div>
         </div>
       </Card>
 
-      {/* Mobile Tab Switcher + Desktop Side-by-Side / Tabbed */}
-      <div className="flex gap-2 border-b border-[var(--border-subtle)] lg:hidden">
-        <button
-          type="button"
-          onClick={() => setActiveTab("code")}
-          className={`border-b-2 px-4 py-2 text-xs font-medium ${
-            activeTab === "code"
-              ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
-              : "border-transparent text-[var(--text-muted)]"
-          }`}
-        >
-          Code Solution
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("notes")}
-          className={`border-b-2 px-4 py-2 text-xs font-medium ${
-            activeTab === "notes"
-              ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
-              : "border-transparent text-[var(--text-muted)]"
-          }`}
-        >
-          Logic & Notes
-        </button>
+      {/* Workspace Section Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-[var(--border-subtle)]">
+        {[
+          { id: "editors", label: "Code & Notes" },
+          { id: "mistakes", label: "Mistakes (Error Book)" },
+          { id: "attempts", label: "Attempt History" },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() =>
+              setWorkspaceSection(tab.id as "editors" | "mistakes" | "attempts")
+            }
+            className={`border-b-2 px-4 py-2 text-xs font-medium cursor-pointer ${
+              workspaceSection === tab.id
+                ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
+                : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className={activeTab === "code" ? "block" : "hidden lg:block"}>
-          <MonacoSolutionEditor
-            questionId={question.id}
-            initialSolutions={question.solutions}
-          />
-        </div>
-        <div className={activeTab === "notes" ? "block" : "hidden lg:block"}>
-          <TiptapNotesEditor
-            questionId={question.id}
-            initialContent={(question.note?.content as Record<string, unknown>) ?? null}
-          />
-        </div>
-      </div>
+      {workspaceSection === "editors" && (
+        <>
+          {/* Mobile Tab Switcher + Desktop Side-by-Side */}
+          <div className="flex gap-2 border-b border-[var(--border-subtle)] lg:hidden">
+            <button
+              type="button"
+              onClick={() => setActiveTab("code")}
+              className={`border-b-2 px-4 py-2 text-xs font-medium ${
+                activeTab === "code"
+                  ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
+                  : "border-transparent text-[var(--text-muted)]"
+              }`}
+            >
+              Code Solution
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("notes")}
+              className={`border-b-2 px-4 py-2 text-xs font-medium ${
+                activeTab === "notes"
+                  ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
+                  : "border-transparent text-[var(--text-muted)]"
+              }`}
+            >
+              Logic & Notes
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className={activeTab === "code" ? "block" : "hidden lg:block"}>
+              <MonacoSolutionEditor
+                questionId={question.id}
+                initialSolutions={question.solutions}
+              />
+            </div>
+            <div className={activeTab === "notes" ? "block" : "hidden lg:block"}>
+              <TiptapNotesEditor
+                questionId={question.id}
+                initialContent={(question.note?.content as Record<string, unknown>) ?? null}
+              />
+            </div>
+          </div>
+        </>
+      )}
+
+      {workspaceSection === "mistakes" && (
+        <ErrorBookPanel lockedQuestionId={question.id} />
+      )}
+
+      {workspaceSection === "attempts" && (
+        <AttemptHistoryPanel lockedQuestionId={question.id} />
+      )}
     </div>
   );
 }
