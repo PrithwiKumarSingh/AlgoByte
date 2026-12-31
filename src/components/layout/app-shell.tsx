@@ -8,6 +8,8 @@ import {
   BarChart3,
   BookOpen,
   Building2,
+  Calendar,
+  CalendarDays,
   Code2,
   FileCode2,
   FolderPlus,
@@ -22,6 +24,7 @@ import {
   Settings,
   Shield,
   Tags,
+  Target,
   Users,
   X,
 } from "lucide-react";
@@ -38,6 +41,9 @@ interface NavItem {
 
 const USER_NAV: NavItem[] = [
   { href: "/dashboard", label: "Overview", icon: <LayoutDashboard className="h-4 w-4" /> },
+  { href: "/planner", label: "Daily Planner", icon: <CalendarDays className="h-4 w-4" /> },
+  { href: "/calendar", label: "Calendar", icon: <Calendar className="h-4 w-4" /> },
+  { href: "/goals", label: "Goals", icon: <Target className="h-4 w-4" /> },
   { href: "/sheets", label: "DSA Sheets", icon: <BookOpen className="h-4 w-4" /> },
   { href: "/questions", label: "All Questions", icon: <ListChecks className="h-4 w-4" /> },
   { href: "/patterns", label: "Patterns", icon: <Network className="h-4 w-4" /> },

@@ -1,17 +1,32 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, CheckCircle2, Flame, RotateCcw } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  Flame,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
 import { requireUserPage } from "@/server/policies/auth-policy";
 import { getPublishedSheetsWithProgress } from "@/server/services/sheet-progress-service";
 import { getUserAnalytics } from "@/server/services/analytics-service";
-import { Card, EmptyState } from "@/components/ui/primitives";
+import {
+  getQuestionOfTheDay,
+  getRuleBasedRecommendations,
+} from "@/server/services/recommendations-service";
+import { DIFFICULTY_META } from "@/lib/constants/dsa";
+import { Badge, Card, EmptyState } from "@/components/ui/primitives";
 
 export const dynamic = "force-dynamic";
 
 export default async function UserDashboardPage() {
   const user = await requireUserPage();
-  const [sheets, analytics] = await Promise.all([
+  const [sheets, analytics, qotd, recommendations] = await Promise.all([
     getPublishedSheetsWithProgress(user.id),
     getUserAnalytics(user.id),
+    getQuestionOfTheDay(user.id),
+    getRuleBasedRecommendations(user.id, 4),
   ]);
 
   const { summary } = analytics;
@@ -78,6 +93,94 @@ export default async function UserDashboardPage() {
           <p className="mt-2 text-2xl font-semibold text-[var(--text-primary)]">
             {summary.dailyStreak}d
           </p>
+        </Card>
+      </div>
+
+      {/* Question of the Day & Rule-Based Recommendations */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {qotd && (
+          <Card className="p-5 flex flex-col justify-between space-y-3">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)]">
+                  <CalendarDays className="h-3.5 w-3.5" />
+                  Question of the Day · {qotd.date}
+                </span>
+                <Badge className={DIFFICULTY_META[qotd.difficulty].badgeClass}>
+                  {DIFFICULTY_META[qotd.difficulty].label}
+                </Badge>
+              </div>
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                {qotd.title}
+              </h3>
+              <div className="flex flex-wrap gap-1.5">
+                {qotd.patterns.map((p) => (
+                  <Badge
+                    key={p}
+                    className="bg-[var(--bg-tertiary)] text-[var(--text-secondary)]"
+                  >
+                    {p}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+            <div className="flex items-center justify-between pt-2">
+              <Link
+                href="/planner"
+                className="text-xs text-[var(--text-secondary)] hover:underline"
+              >
+                Open Daily Planner →
+              </Link>
+              <Link
+                href={`/questions/${qotd.slug}`}
+                className="inline-flex h-8 items-center gap-1 rounded-md bg-[var(--accent-primary)] px-3 text-xs font-medium text-white hover:bg-[var(--accent-primary-hover)]"
+              >
+                Solve Today
+              </Link>
+            </div>
+          </Card>
+        )}
+
+        <Card className="p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
+              <Sparkles className="h-4 w-4 text-[var(--accent-primary)]" />
+              Recommended Next (Rule-Based)
+            </h2>
+            <Link
+              href="/goals"
+              className="text-xs text-[var(--accent-text)] hover:underline"
+            >
+              Manage Goals
+            </Link>
+          </div>
+          {recommendations.length === 0 ? (
+            <p className="text-xs text-[var(--text-muted)]">
+              All tracked questions are up to date.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {recommendations.map((rec) => (
+                <Link
+                  key={rec.questionId}
+                  href={`/questions/${rec.slug}`}
+                  className="flex items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] p-2.5 text-xs hover:bg-[var(--bg-hover)]"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-[var(--text-primary)]">
+                      {rec.title}
+                    </p>
+                    <p className="truncate text-[11px] text-[var(--text-muted)]">
+                      {rec.reasons[0]}
+                    </p>
+                  </div>
+                  <Badge className={DIFFICULTY_META[rec.difficulty].badgeClass}>
+                    {DIFFICULTY_META[rec.difficulty].label}
+                  </Badge>
+                </Link>
+              ))}
+            </div>
+          )}
         </Card>
       </div>
 
