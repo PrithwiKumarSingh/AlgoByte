@@ -57,6 +57,18 @@ export async function POST(req: NextRequest) {
         throw new AppError("Solution not found", 404, "NOT_FOUND");
       }
 
+      if (
+        parsed.expectedVersion !== undefined &&
+        parsed.expectedVersion !== existing.version
+      ) {
+        throw new AppError(
+          "Version conflict: solution was modified in another session",
+          409,
+          "CONFLICT",
+          { serverVersion: existing.version, serverUpdatedAt: existing.updatedAt }
+        );
+      }
+
       solution = await prisma.$transaction(async (tx) => {
         if (parsed.isPrimary) {
           await tx.solution.updateMany({
@@ -75,20 +87,36 @@ export async function POST(req: NextRequest) {
             spaceComplexity: parsed.spaceComplexity ?? null,
             explanation: parsed.explanation ?? null,
             isPrimary: parsed.isPrimary ?? existing.isPrimary,
+            version: { increment: 1 },
           },
         });
 
-        await tx.solutionRevision.create({
-          data: {
-            solutionId: updated.id,
-            title: updated.title,
-            language: updated.language,
-            code: updated.code,
-            timeComplexity: updated.timeComplexity,
-            spaceComplexity: updated.spaceComplexity,
-            explanation: updated.explanation,
-          },
+        // Avoid creating a permanent revision for every auto-save keystroke:
+        // create revision on explicit save/checkpoint or when >= 5 minutes since last revision
+        const latestRev = await tx.solutionRevision.findFirst({
+          where: { solutionId: updated.id },
+          orderBy: { createdAt: "desc" },
+          select: { createdAt: true },
         });
+        const elapsedMs = latestRev
+          ? Date.now() - latestRev.createdAt.getTime()
+          : Infinity;
+
+        if (parsed.createRevision || parsed.checkpointName || elapsedMs >= 300_000) {
+          await tx.solutionRevision.create({
+            data: {
+              solutionId: updated.id,
+              title: updated.title,
+              language: updated.language,
+              code: updated.code,
+              timeComplexity: updated.timeComplexity,
+              spaceComplexity: updated.spaceComplexity,
+              explanation: updated.explanation,
+              checkpointName: parsed.checkpointName ?? null,
+              isCheckpoint: Boolean(parsed.checkpointName),
+            },
+          });
+        }
 
         return updated;
       });

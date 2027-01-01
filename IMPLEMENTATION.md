@@ -16,8 +16,8 @@
 | Phase 0 | Repo inspection, architecture plan, `IMPLEMENTATION.md` | VERIFIED | `IMPLEMENTATION.md` |
 | Phase 1 | Spaced repetition, Revision session, Error Book, Confidence tracking, Attempt history | VERIFIED | `prisma/schema.prisma`, `prisma/migrations/20270101000000_phase1_learning_foundation/migration.sql`, `src/server/services/revision-service.ts`, `src/server/services/error-book-service.ts`, `src/server/services/attempt-service.ts`, `src/app/api/v1/{revision,mistakes,attempts}/*`, `src/app/(dashboard)/{revision,error-book,attempts}/page.tsx` |
 | Phase 2 | Daily Planner, Preparation Calendar, Goals, Rule-based Recommendations, QOTD | VERIFIED | `prisma/migrations/20270101010000_phase2_preparation_planning/migration.sql`, `src/server/services/{planner,goals,recommendations}-service.ts`, `src/app/api/v1/{planner,goals,recommendations}/*`, `src/app/(dashboard)/{planner,calendar,goals,dashboard}/page.tsx` |
-| Phase 3 | Pattern Handbook (Admin + User), Code Templates, Flashcards, Notes Library, Tags | IN_PROGRESS | — |
-| Phase 4 | Problem-Solving Timer, Solution Version History/Diff, Test Cases, Focus Mode, Editor Prefs | NOT_STARTED | — |
+| Phase 3 | Pattern Handbook (Admin + User), Code Templates, Flashcards, Notes Library, Tags | VERIFIED | `prisma/migrations/20270101020000_phase3_knowledge_management/migration.sql`, `src/app/api/v1/{handbook,admin/handbook,templates,flashcards,personal-notes,tags}/*`, `src/app/(dashboard)/{handbook,templates,flashcards,notes}/page.tsx`, `src/app/admin/handbook/page.tsx` |
+| Phase 4 | Problem-Solving Timer, Solution Version History/Diff, Test Cases, Focus Mode, Editor Prefs | IN_PROGRESS | — |
 | Phase 5 | Custom Sheets, Sheet Comparison, Random Question Generator, Company Lists, Sheet Versions | NOT_STARTED | — |
 | Phase 6 | Self-Assessed Mock Interview Mode & History | NOT_STARTED | — |
 | Phase 7 | Activity Heatmap, Streaks, Advanced Analytics, Reports, Achievements | NOT_STARTED | — |

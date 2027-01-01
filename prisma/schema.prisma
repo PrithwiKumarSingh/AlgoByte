@@ -195,6 +195,9 @@ model User {
   flashcardReviews  FlashcardReview[]
   personalNotes     PersonalNote[]
   personalTags      PersonalTag[]
+  timers            QuestionTimer[]
+  testCases         PersonalTestCase[]
+  preference        UserPreference?
 
   @@index([role])
 }
@@ -290,6 +293,8 @@ model Question {
   confidenceHistory ConfidenceHistory[]
   attempts          QuestionAttempt[]
   preparationTasks  PreparationTask[]
+  timers            QuestionTimer[]
+  testCases         PersonalTestCase[]
 
   @@index([difficulty])
   @@index([title])
@@ -432,6 +437,7 @@ model Solution {
   spaceComplexity String?
   explanation     String?             @db.Text
   isPrimary       Boolean             @default(false)
+  version         Int                 @default(1)
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
 
@@ -452,6 +458,8 @@ model SolutionRevision {
   timeComplexity  String?
   spaceComplexity String?
   explanation     String?             @db.Text
+  checkpointName  String?
+  isCheckpoint    Boolean             @default(false)
   createdAt       DateTime            @default(now())
 
   solution Solution @relation(fields: [solutionId], references: [id], onDelete: Cascade)
@@ -465,6 +473,7 @@ model QuestionNote {
   questionId String
   content    Json
   plainText  String?  @db.Text
+  version    Int      @default(1)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -1002,4 +1011,66 @@ model PersonalTagLink {
 
   @@unique([tagId, entityType, entityId])
   @@index([entityType, entityId])
+}
+
+model QuestionTimer {
+  id                 String    @id @default(cuid())
+  userId             String
+  questionId         String
+  startedAt          DateTime  @default(now())
+  lastResumedAt      DateTime?
+  accumulatedSeconds Int       @default(0)
+  isRunning          Boolean   @default(false)
+  isCompleted        Boolean   @default(false)
+  updatedAt          DateTime  @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionId])
+  @@index([userId, isRunning])
+}
+
+model PersonalTestCase {
+  id               String   @id @default(cuid())
+  userId           String
+  questionId       String
+  title            String
+  input            String   @db.Text
+  expectedOutput   String   @db.Text
+  explanation      String?  @db.Text
+  edgeCaseCategory String   @default("EDGE_CASE")
+  mistakeId        String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, questionId])
+}
+
+model UserPreference {
+  id                  String              @id @default(cuid())
+  userId              String              @unique
+  timezone            String              @default("UTC")
+  defaultLanguage     ProgrammingLanguage @default(PYTHON)
+  editorTheme         String              @default("auto")
+  editorFontSize      Int                 @default(13)
+  editorFontFamily    String              @default("JetBrains Mono")
+  editorTabSize       Int                 @default(2)
+  editorWordWrap      Boolean             @default(true)
+  editorMinimap       Boolean             @default(false)
+  editorLineNumbers   Boolean             @default(true)
+  autoSaveEnabled     Boolean             @default(true)
+  focusLayout         String              @default("split")
+  shortcutsEnabled    Boolean             @default(true)
+  dailyNewTarget      Int                 @default(2)
+  dailyRevisionTarget Int                 @default(2)
+  preferredStudyDays  Int[]               @default([1, 2, 3, 4, 5])
+  notificationPrefs   Json                @default("{}")
+  privacyPrefs        Json                @default("{}")
+  updatedAt           DateTime            @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

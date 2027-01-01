@@ -1,6 +1,7 @@
 import { requireUserPage } from "@/server/policies/auth-policy";
 import { Card } from "@/components/ui/primitives";
 import { ThemePreferenceCard } from "@/components/dashboard/theme-preference-card";
+import { EditorPreferencesCard } from "@/components/dashboard/editor-preferences-card";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,7 @@ export default async function ProfileSettingsPage() {
         </Card>
 
         <ThemePreferenceCard />
+        <EditorPreferencesCard />
       </div>
     </div>
   );

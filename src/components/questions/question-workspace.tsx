@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
   Bookmark,
   CalendarPlus,
   ExternalLink,
+  Maximize2,
+  Minimize2,
   RotateCcw,
 } from "lucide-react";
 import { Badge, Button, Card } from "@/components/ui/primitives";
@@ -22,6 +24,9 @@ import {
 import { TiptapNotesEditor } from "@/components/editors/tiptap-notes-editor";
 import { ErrorBookPanel } from "@/components/questions/error-book-panel";
 import { AttemptHistoryPanel } from "@/components/questions/attempt-history-panel";
+import { ProblemTimer } from "@/components/questions/problem-timer";
+import { SolutionDiffViewer } from "@/components/editors/solution-diff-viewer";
+import { TestCasesPanel } from "@/components/questions/test-cases-panel";
 import type { Difficulty, QuestionStatus } from "@prisma/client";
 
 export interface WorkspaceQuestionData {
@@ -58,8 +63,20 @@ export function QuestionWorkspace({
   const [scheduledToast, setScheduledToast] = useState(false);
   const [activeTab, setActiveTab] = useState<"code" | "notes">("code");
   const [workspaceSection, setWorkspaceSection] = useState<
-    "editors" | "mistakes" | "attempts"
+    "editors" | "compare" | "test-cases" | "mistakes" | "attempts"
   >("editors");
+  const [focusMode, setFocusMode] = useState(false);
+  const [focusLayout, setFocusLayout] = useState<"split" | "code" | "notes">("split");
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && focusMode) {
+        setFocusMode(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [focusMode]);
 
   async function updateProgress(
     nextStatus: QuestionStatus,
@@ -108,8 +125,14 @@ export function QuestionWorkspace({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
+    <div
+      className={
+        focusMode
+          ? "fixed inset-0 z-50 overflow-y-auto bg-[var(--bg-primary)] p-4 sm:p-6 space-y-5"
+          : "space-y-6"
+      }
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/questions"
           className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -118,7 +141,27 @@ export function QuestionWorkspace({
           Back to Question Explorer
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ProblemTimer questionId={question.id} />
+          <Button
+            type="button"
+            variant={focusMode ? "primary" : "outline"}
+            size="sm"
+            onClick={() => setFocusMode((f) => !f)}
+            title="Toggle distraction-free focus mode (Esc to exit)"
+          >
+            {focusMode ? (
+              <>
+                <Minimize2 className="h-3.5 w-3.5" />
+                Exit Focus (Esc)
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3.5 w-3.5" />
+                Focus Mode
+              </>
+            )}
+          </Button>
           <Button type="button" variant="outline" size="sm" onClick={toggleBookmark}>
             <Bookmark
               className={`h-3.5 w-3.5 ${bookmarked ? "text-amber-500" : ""}`}
@@ -230,27 +273,57 @@ export function QuestionWorkspace({
       </Card>
 
       {/* Workspace Section Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-[var(--border-subtle)]">
-        {[
-          { id: "editors", label: "Code & Notes" },
-          { id: "mistakes", label: "Mistakes (Error Book)" },
-          { id: "attempts", label: "Attempt History" },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() =>
-              setWorkspaceSection(tab.id as "editors" | "mistakes" | "attempts")
-            }
-            className={`border-b-2 px-4 py-2 text-xs font-medium cursor-pointer ${
-              workspaceSection === tab.id
-                ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
-                : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
+        <div className="flex flex-wrap gap-2">
+          {[
+            { id: "editors", label: "Code & Notes" },
+            { id: "compare", label: "Compare & Versions" },
+            { id: "test-cases", label: "Test Cases" },
+            { id: "mistakes", label: "Mistakes (Error Book)" },
+            { id: "attempts", label: "Attempt History" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() =>
+                setWorkspaceSection(
+                  tab.id as
+                    | "editors"
+                    | "compare"
+                    | "test-cases"
+                    | "mistakes"
+                    | "attempts"
+                )
+              }
+              className={`border-b-2 px-4 py-2 text-xs font-medium cursor-pointer ${
+                workspaceSection === tab.id
+                  ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
+                  : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {workspaceSection === "editors" && (
+          <div className="hidden items-center gap-1 pb-1 lg:flex">
+            {(["split", "code", "notes"] as const).map((layout) => (
+              <button
+                key={layout}
+                type="button"
+                onClick={() => setFocusLayout(layout)}
+                className={`rounded px-2 py-1 text-[11px] capitalize cursor-pointer ${
+                  focusLayout === layout
+                    ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
+                }`}
+              >
+                {layout}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {workspaceSection === "editors" && (
@@ -281,21 +354,39 @@ export function QuestionWorkspace({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className={activeTab === "code" ? "block" : "hidden lg:block"}>
-              <MonacoSolutionEditor
-                questionId={question.id}
-                initialSolutions={question.solutions}
-              />
-            </div>
-            <div className={activeTab === "notes" ? "block" : "hidden lg:block"}>
-              <TiptapNotesEditor
-                questionId={question.id}
-                initialContent={(question.note?.content as Record<string, unknown>) ?? null}
-              />
-            </div>
+          <div
+            className={`grid grid-cols-1 gap-6 ${
+              focusLayout === "split" ? "lg:grid-cols-2" : "lg:grid-cols-1"
+            }`}
+          >
+            {(focusLayout === "split" || focusLayout === "code") && (
+              <div className={activeTab === "code" ? "block" : "hidden lg:block"}>
+                <MonacoSolutionEditor
+                  questionId={question.id}
+                  initialSolutions={question.solutions}
+                />
+              </div>
+            )}
+            {(focusLayout === "split" || focusLayout === "notes") && (
+              <div className={activeTab === "notes" ? "block" : "hidden lg:block"}>
+                <TiptapNotesEditor
+                  questionId={question.id}
+                  initialContent={
+                    (question.note?.content as Record<string, unknown>) ?? null
+                  }
+                />
+              </div>
+            )}
           </div>
         </>
+      )}
+
+      {workspaceSection === "compare" && (
+        <SolutionDiffViewer solutions={question.solutions} />
+      )}
+
+      {workspaceSection === "test-cases" && (
+        <TestCasesPanel questionId={question.id} />
       )}
 
       {workspaceSection === "mistakes" && (

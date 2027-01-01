@@ -65,6 +65,9 @@ export const SolutionSaveSchema = z.object({
   spaceComplexity: z.string().trim().max(80).nullable().optional(),
   explanation: z.string().trim().max(5000).nullable().optional(),
   isPrimary: z.boolean().optional(),
+  createRevision: z.boolean().optional(),
+  checkpointName: z.string().trim().max(100).optional(),
+  expectedVersion: z.number().int().min(1).optional(),
 });
 
 // Validates Tiptap JSON structure safely without allowing arbitrary non-object payloads

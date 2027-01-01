@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateFlashcardInterval } from "@/app/api/v1/flashcards/route";
+import { calculateFlashcardInterval } from "@/lib/utils/flashcards";
 import {
   HandbookUpsertSchema,
   PersonalTagCreateSchema,

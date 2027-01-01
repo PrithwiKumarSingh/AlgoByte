@@ -7,13 +7,7 @@ import {
   FlashcardReviewSchema,
 } from "@/lib/validations/knowledge";
 import { AppError, handleApiError, ok } from "@/lib/utils/api-response";
-
-export function calculateFlashcardInterval(rating: number, currentInterval: number): number {
-  if (rating <= 1) return 1; // Again
-  if (rating === 2) return 3; // Hard
-  if (rating === 3) return currentInterval >= 7 ? 15 : 7; // Good
-  return 30; // Easy
-}
+import { calculateFlashcardInterval } from "@/lib/utils/flashcards";
 
 export async function GET() {
   try {
