@@ -160,14 +160,31 @@ enum GoalStatus {
   ARCHIVED
 }
 
+enum MockInterviewStatus {
+  IN_PROGRESS
+  PAUSED
+  COMPLETED
+  ABANDONED
+}
+
+enum FeedbackStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  ARCHIVED
+}
+
 model User {
   id            String    @id @default(cuid())
   name          String?
   email         String    @unique
   emailVerified DateTime?
   image         String?
-  role          UserRole  @default(USER)
-  createdAt     DateTime  @default(now())
+  role            UserRole  @default(USER)
+  isPublicProfile Boolean   @default(false)
+  publicHandle    String?   @unique
+  publicBio       String?   @db.Text
+  createdAt       DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
   accounts   Account[]
@@ -198,6 +215,14 @@ model User {
   timers            QuestionTimer[]
   testCases         PersonalTestCase[]
   preference        UserPreference?
+  ownedSheets       Sheet[]            @relation("OwnedSheets")
+  companyPrepLists  CompanyPrepList[]
+  mockInterviews    MockInterview[]
+  achievements      UserAchievement[]
+  notifications     Notification[]
+  recentActivities  RecentActivity[]
+  feedbacks         Feedback[]
+  groupMemberships  StudyGroupMember[]
 
   @@index([role])
 }
@@ -254,14 +279,20 @@ model Sheet {
   isArchived   Boolean         @default(false)
   visibility   SheetVisibility @default(PUBLIC)
   sortOrder    Int             @default(0)
+  ownerId      String?
+  isCustom     Boolean         @default(false)
+  version      Int             @default(1)
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
 
+  owner      User?           @relation("OwnedSheets", fields: [ownerId], references: [id], onDelete: Cascade)
   questions  QuestionSheet[]
   userSheets UserSheet[]
   importJobs ImportJob[]
+  versions   SheetVersion[]
 
   @@index([slug])
+  @@index([ownerId, isCustom])
   @@index([isPublished, isArchived, visibility])
 }
 
@@ -437,6 +468,7 @@ model Solution {
   spaceComplexity String?
   explanation     String?             @db.Text
   isPrimary       Boolean             @default(false)
+  isPublic        Boolean             @default(false)
   version         Int                 @default(1)
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
@@ -1073,4 +1105,222 @@ model UserPreference {
   updatedAt           DateTime            @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SheetVersion {
+  id            String   @id @default(cuid())
+  sheetId       String
+  versionNumber Int
+  changeSummary String
+  snapshot      Json
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  sheet Sheet @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+
+  @@unique([sheetId, versionNumber])
+  @@index([sheetId, createdAt])
+}
+
+model CompanyPrepList {
+  id            String    @id @default(cuid())
+  userId        String
+  companyId     String
+  interviewDate DateTime?
+  notes         String?   @db.Text
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, companyId])
+  @@index([userId])
+}
+
+model MockInterview {
+  id              String              @id @default(cuid())
+  userId          String
+  title           String
+  targetCompany   String?
+  durationMinutes Int                 @default(60)
+  startedAt       DateTime            @default(now())
+  endedAt         DateTime?
+  elapsedSeconds  Int                 @default(0)
+  status          MockInterviewStatus @default(IN_PROGRESS)
+  overallNotes    String?             @db.Text
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  user      User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questions MockInterviewQuestion[]
+
+  @@index([userId, createdAt])
+}
+
+model MockInterviewQuestion {
+  id                  String              @id @default(cuid())
+  interviewId         String
+  questionId          String
+  position            Int
+  draftCode           String?             @db.Text
+  draftLanguage       ProgrammingLanguage @default(PYTHON)
+  timeSpentSeconds    Int                 @default(0)
+  selfSolved          Boolean             @default(false)
+  solvedIndependently Boolean             @default(false)
+  hintsUsed           Boolean             @default(false)
+  viewedSolution      Boolean             @default(false)
+  timeComplexity      String?
+  spaceComplexity     String?
+  confidenceLevel     Int?
+  notes               String?             @db.Text
+
+  interview MockInterview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+
+  @@unique([interviewId, questionId])
+  @@index([interviewId, position])
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  title       String
+  description String
+  category    String
+  threshold   Int      @default(1)
+  createdAt   DateTime @default(now())
+
+  users UserAchievement[]
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  message   String
+  linkUrl   String?
+  dedupeKey String?  @unique
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+model RecentActivity {
+  id         String   @id @default(cuid())
+  userId     String
+  entityType String
+  entityId   String
+  title      String
+  href       String
+  visitedAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, entityType, entityId])
+  @@index([userId, visitedAt])
+}
+
+model Feedback {
+  id                String         @id @default(cuid())
+  userId            String
+  category          String
+  title             String
+  description       String         @db.Text
+  relatedQuestionId String?
+  reproductionSteps String?        @db.Text
+  status            FeedbackStatus @default(OPEN)
+  adminNotes        String?        @db.Text
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model StudyGroup {
+  id              String    @id @default(cuid())
+  name            String
+  slug            String    @unique
+  description     String?   @db.Text
+  ownerId         String
+  inviteToken     String    @unique
+  inviteExpiresAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  members    StudyGroupMember[]
+  challenges Challenge[]
+}
+
+model StudyGroupMember {
+  id         String   @id @default(cuid())
+  groupId    String
+  userId     String
+  role       String   @default("MEMBER")
+  shareStats Boolean  @default(true)
+  joinedAt   DateTime @default(now())
+
+  group StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+model Challenge {
+  id          String   @id @default(cuid())
+  groupId     String
+  title       String
+  targetCount Int
+  startDate   DateTime
+  endDate     DateTime
+  createdAt   DateTime @default(now())
+
+  group        StudyGroup             @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  participants ChallengeParticipant[]
+
+  @@index([groupId])
+}
+
+model ChallengeParticipant {
+  id            String   @id @default(cuid())
+  challengeId   String
+  userId        String
+  progressCount Int      @default(0)
+  completed     Boolean  @default(false)
+  joinedAt      DateTime @default(now())
+
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@unique([challengeId, userId])
+}
+
+model ContentReport {
+  id         String   @id @default(cuid())
+  reporterId String
+  targetType String
+  targetId   String
+  reason     String   @db.Text
+  status     String   @default("OPEN")
+  createdAt  DateTime @default(now())
+
+  @@index([status, createdAt])
 }

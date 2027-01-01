@@ -1,0 +1,9 @@
+{
+  "name": "AlgoByte — DSA Preparation Workspace",
+  "short_name": "AlgoByte",
+  "description": "Structured DSA preparation, spaced repetition, code notebook, and interview workspace.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#4f46e5"
+}

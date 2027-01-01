@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "AlgoByte — Structured DSA Preparation & Code Notebook",
   description:
     "Your personal workspace for structured DSA preparation. Practice proven coding interview sheets, organize solutions, document your logic, and track your growth.",
+  manifest: "/manifest.json",
 };
 
 // Blocking inline script to prevent theme flash (FOUC) before hydration

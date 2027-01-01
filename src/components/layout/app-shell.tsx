@@ -14,23 +14,30 @@ import {
   Code2,
   FileCode2,
   FolderPlus,
+  GitMerge,
+  Globe,
   History,
   Layers,
   LayoutDashboard,
   ListChecks,
   LogOut,
   Menu,
+  MessageSquarePlus,
   Network,
   RotateCcw,
   Settings,
   Shield,
+  Shuffle,
   StickyNote,
   Tags,
   Target,
+  Timer,
   Users,
   X,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { CommandPalette } from "@/components/layout/command-palette";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { cn } from "@/lib/utils/cn";
 import { signOutAction } from "@/app/actions/auth-actions";
 import type { UserRole } from "@prisma/client";
@@ -47,7 +54,9 @@ const USER_NAV: NavItem[] = [
   { href: "/calendar", label: "Calendar", icon: <Calendar className="h-4 w-4" /> },
   { href: "/goals", label: "Goals", icon: <Target className="h-4 w-4" /> },
   { href: "/sheets", label: "DSA Sheets", icon: <BookOpen className="h-4 w-4" /> },
+  { href: "/compare-sheets", label: "Compare Sheets", icon: <GitMerge className="h-4 w-4" /> },
   { href: "/questions", label: "All Questions", icon: <ListChecks className="h-4 w-4" /> },
+  { href: "/random", label: "Random Question", icon: <Shuffle className="h-4 w-4" /> },
   { href: "/patterns", label: "Patterns", icon: <Network className="h-4 w-4" /> },
   { href: "/handbook", label: "Pattern Handbook", icon: <BookMarked className="h-4 w-4" /> },
   { href: "/templates", label: "Code Templates", icon: <Code2 className="h-4 w-4" /> },
@@ -58,7 +67,10 @@ const USER_NAV: NavItem[] = [
   { href: "/error-book", label: "Error Book", icon: <AlertTriangle className="h-4 w-4" /> },
   { href: "/attempts", label: "Attempt History", icon: <History className="h-4 w-4" /> },
   { href: "/revision", label: "Revision", icon: <RotateCcw className="h-4 w-4" /> },
+  { href: "/mock-interviews", label: "Mock Interviews", icon: <Timer className="h-4 w-4" /> },
   { href: "/analytics", label: "Analytics", icon: <BarChart3 className="h-4 w-4" /> },
+  { href: "/community", label: "Community", icon: <Globe className="h-4 w-4" /> },
+  { href: "/feedback", label: "Feedback", icon: <MessageSquarePlus className="h-4 w-4" /> },
   { href: "/settings", label: "Settings", icon: <Settings className="h-4 w-4" /> },
 ];
 
@@ -72,6 +84,7 @@ const ADMIN_NAV: NavItem[] = [
   { href: "/admin/topics", label: "Topics", icon: <Tags className="h-4 w-4" /> },
   { href: "/admin/companies", label: "Companies", icon: <Building2 className="h-4 w-4" /> },
   { href: "/admin/users", label: "Users", icon: <Users className="h-4 w-4" /> },
+  { href: "/admin/feedback", label: "Feedback", icon: <MessageSquarePlus className="h-4 w-4" /> },
   { href: "/admin/settings", label: "Platform Settings", icon: <Settings className="h-4 w-4" /> },
 ];
 
@@ -234,6 +247,8 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2.5">
+            <CommandPalette />
+            <NotificationBell />
             {mode === "admin" && (
               <Link
                 href="/admin/sheets/new"

@@ -1,6 +1,10 @@
 import { notFound } from "next/navigation";
 import { requireUserPage } from "@/server/policies/auth-policy";
-import { getPublishedSheetsWithProgress } from "@/server/services/sheet-progress-service";
+import { prisma } from "@/lib/prisma/client";
+import {
+  calculateSheetCompletion,
+  getPublishedSheetsWithProgress,
+} from "@/server/services/sheet-progress-service";
 import { getFilterOptions } from "@/server/services/taxonomy-service";
 import { QuestionExplorer } from "@/components/questions/question-explorer";
 import { Card } from "@/components/ui/primitives";
@@ -20,9 +24,32 @@ export default async function SheetDetailPage({
     getFilterOptions(),
   ]);
 
-  const sheet = sheetsWithProgress.find((s) => s.slug === slug);
+  let sheet = sheetsWithProgress.find((s) => s.slug === slug);
   if (!sheet) {
-    notFound();
+    const custom = await prisma.sheet.findFirst({
+      where: { slug, ownerId: user.id, isArchived: false },
+      include: { questions: { select: { questionId: true } } },
+    });
+    if (!custom) notFound();
+
+    const progressRows = await prisma.userProgress.findMany({
+      where: { userId: user.id },
+      select: { questionId: true, status: true },
+    });
+    const statusMap = new Map(progressRows.map((p) => [p.questionId, p.status]));
+    const calc = calculateSheetCompletion(
+      custom.questions.map((q) => q.questionId),
+      statusMap
+    );
+    sheet = {
+      id: custom.id,
+      name: custom.name,
+      slug: custom.slug,
+      description: custom.description,
+      thumbnailUrl: custom.thumbnailUrl,
+      ...calc,
+      isFollowed: true,
+    };
   }
 
   return (

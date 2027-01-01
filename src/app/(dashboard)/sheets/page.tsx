@@ -3,6 +3,7 @@ import { BookOpen } from "lucide-react";
 import { requireUserPage } from "@/server/policies/auth-policy";
 import { getPublishedSheetsWithProgress } from "@/server/services/sheet-progress-service";
 import { Card, EmptyState } from "@/components/ui/primitives";
+import { CustomSheetsPanel } from "@/components/sheets/custom-sheets-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,10 @@ export default async function SheetsPage() {
           ))}
         </div>
       )}
+
+      <CustomSheetsPanel
+        publishedSheets={sheets.map((s) => ({ id: s.id, name: s.name }))}
+      />
     </div>
   );
 }

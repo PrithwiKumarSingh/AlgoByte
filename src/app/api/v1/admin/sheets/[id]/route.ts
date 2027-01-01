@@ -9,6 +9,8 @@ import { AppError, handleApiError, ok } from "@/lib/utils/api-response";
 const PatchSheetSchema = SheetUpsertSchema.partial().extend({
   isArchived: z.boolean().optional(),
   reorderQuestionIds: z.array(z.string()).optional(),
+  expectedVersion: z.number().int().min(1).optional(),
+  changeSummary: z.string().trim().max(300).optional(),
 });
 
 export async function PATCH(
@@ -20,9 +22,23 @@ export async function PATCH(
     const { id } = await context.params;
     const body = PatchSheetSchema.parse(await req.json());
 
-    const existing = await prisma.sheet.findUnique({ where: { id } });
+    const existing = await prisma.sheet.findUnique({
+      where: { id },
+      include: { questions: { select: { questionId: true, position: true } } },
+    });
     if (!existing) {
       throw new AppError("Sheet not found", 404, "NOT_FOUND");
+    }
+
+    if (
+      body.expectedVersion !== undefined &&
+      body.expectedVersion !== existing.version
+    ) {
+      throw new AppError(
+        "Sheet version conflict; refresh before saving",
+        409,
+        "VERSION_CONFLICT"
+      );
     }
 
     const sheet = await prisma.$transaction(async (tx) => {
@@ -36,7 +52,8 @@ export async function PATCH(
         }
       }
 
-      return tx.sheet.update({
+      const nextVersion = existing.version + 1;
+      const updated = await tx.sheet.update({
         where: { id },
         data: {
           ...(body.name !== undefined ? { name: body.name } : {}),
@@ -48,8 +65,27 @@ export async function PATCH(
           ...(body.isPublished !== undefined ? { isPublished: body.isPublished } : {}),
           ...(body.isArchived !== undefined ? { isArchived: body.isArchived } : {}),
           ...(body.sortOrder !== undefined ? { sortOrder: body.sortOrder } : {}),
+          version: nextVersion,
         },
       });
+
+      await tx.sheetVersion.create({
+        data: {
+          sheetId: id,
+          versionNumber: nextVersion,
+          changeSummary:
+            body.changeSummary ??
+            `Updated sheet (${Object.keys(body).join(", ")})`,
+          createdById: admin.id,
+          snapshot: {
+            name: updated.name,
+            isPublished: updated.isPublished,
+            questionCount: existing.questions.length,
+          },
+        },
+      });
+
+      return updated;
     });
 
     await recordAuditLog({

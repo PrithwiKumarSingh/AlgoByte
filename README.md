@@ -44,6 +44,14 @@ AlgoByte is a structured Data Structures & Algorithms (DSA) interview preparatio
 - **End-to-End tests (Playwright):** `npm run test:e2e`
 - **Production build:** `npm run build`
 
+## V2 Deterministic Algorithms & Architecture Notes
+
+- **Spaced Repetition (`src/server/services/revision-service.ts`):** Deterministic intervals (`1d`, `3d`, `7d`, `15d`, `30d`) mapped from explicit revision feedback with timezone-aware scheduling and `idempotencyKey` deduplication.
+- **Recommendation Scoring (`src/server/services/recommendations-service.ts`):** Explainable rule-based scoring (`+50` overdue revision, `+35` low confidence, `+25` active plan membership, `+15` difficulty progression). No AI/LLM used.
+- **Pattern Mastery (`src/server/services/analytics-service.ts`):** `round(0.5 * completionPct + 0.3 * avgConfidencePct + 0.2 * independentSolveRate)` — self-reported preparation indicator, not an objectively verified skill score.
+- **Privacy & Security:** All personal notes, solutions, error book entries, templates, flashcards, and attempts are private by default and strictly enforced by server-side `userId` ownership checks. Public profiles (`/u/[handle]`) are opt-in and never expose private data or email addresses.
+- **PWA & Offline Drafts:** `public/sw.js` caches static assets only (never authenticated `/api/*` routes). `src/lib/utils/offline-drafts.ts` uses IndexedDB for temporary local draft recovery.
+
 ## Deployment (Vercel + Managed PostgreSQL)
 
 1. Provision a managed PostgreSQL instance (e.g., Neon, Supabase, or Prisma Postgres).
