@@ -1,4 +1,5 @@
 import type { Difficulty, ProgrammingLanguage, QuestionStatus } from "@prisma/client";
+import type { MistakeCategory } from "@prisma/client";
 
 export const DIFFICULTY_META: Record<
   Difficulty,
@@ -145,7 +146,7 @@ export const MISTAKE_CATEGORY_META = {
   IMPLEMENTATION_ERROR: "Implementation error",
   MISUNDERSTOOD_PROBLEM: "Misunderstood problem",
   OTHER: "Other",
-} as const;
+} satisfies Record<MistakeCategory, string>;
 
 export const MISTAKE_SEVERITY_META = {
   LOW: { label: "Low", badgeClass: "bg-zinc-500/15 text-zinc-600 dark:text-zinc-300" },
